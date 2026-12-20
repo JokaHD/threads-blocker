@@ -40,21 +40,6 @@ describe('KeywordStats', () => {
     });
   });
 
-  test('moves a post table stored by an earlier build into IndexedDB', async () => {
-    await chrome.storage.local.set({
-      keywordStats: {
-        since: 5,
-        perKeyword: { k1: { hits: 1, blocked: 0 } },
-        posts: { p1: { username: 'a', keywordIds: ['k1'], ts: 5, blocked: false } },
-      },
-    });
-
-    await stats.recordHits([hit('p1', 'a', 'k1'), hit('p2', 'b', 'k1')]);
-
-    expect(await readStored()).toEqual({ since: 5, perKeyword: { k1: { hits: 2, blocked: 0 } } });
-    expect(Object.keys(await postStore.load())).toEqual(['p1', 'p2']);
-  });
-
   test('ignores hits for keywords no longer in the list', async () => {
     await stats.recordHits([hit('p1', 'a', 'k1', 'gone'), hit('p2', 'a', 'gone')]);
 

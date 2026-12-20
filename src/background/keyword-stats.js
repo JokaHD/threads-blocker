@@ -97,14 +97,15 @@ export class KeywordStats {
   _update(mutate) {
     this._chain = this._chain
       .then(async () => {
-        const result = await chrome.storage.local.get([KEY, KeywordStorageKey.KEYWORDS]);
+        const [result, posts] = await Promise.all([
+          chrome.storage.local.get([KEY, KeywordStorageKey.KEYWORDS]),
+          this._posts.load(),
+        ]);
         const stored = result[KEY];
         const stats = {
           since: stored?.since ?? this._now(),
           perKeyword: stored?.perKeyword ?? {},
-          // Earlier builds kept the table inside keywordStats; it moves out
-          // on the first save
-          posts: (await this._posts.load()) ?? stored?.posts ?? {},
+          posts: posts ?? {},
         };
         const liveIds = new Set((result[KeywordStorageKey.KEYWORDS] ?? []).map((k) => k.id));
         if (!mutate(stats, liveIds)) return;

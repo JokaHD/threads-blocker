@@ -335,7 +335,7 @@ describe('KeywordHighlighter', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  test('an orphaned instance detaches but leaves the shared highlight entry', async () => {
+  test('an orphaned instance stops but leaves the shared highlight entry', async () => {
     await start({ keywords: [KW('k1', '詐騙')] });
     send.mockRejectedValue(new Error('Extension context invalidated.'));
     track(addPost('fake_user', '<p>詐騙</p>', 'p1'), 'fake_user');
