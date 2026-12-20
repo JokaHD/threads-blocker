@@ -56,7 +56,10 @@
           "shadow-host",
           "sidebar",
           "stack-placement",
-          "rail-tracker"
+          "rail-tracker",
+          "keyword-manager",
+          "keyword-overlay",
+          "keyword-highlighter"
         ]
       },
       {
@@ -80,7 +83,10 @@
           "**/tests/unit/shadow-host.test.js",
           "**/tests/unit/sidebar.test.js",
           "**/tests/unit/stack-placement.test.js",
-          "**/tests/unit/rail-tracker.test.js"
+          "**/tests/unit/rail-tracker.test.js",
+          "**/tests/unit/keyword-manager.test.js",
+          "**/tests/unit/keyword-overlay.test.js",
+          "**/tests/unit/keyword-highlighter.test.js"
         ]
       }
     ]
@@ -93,6 +99,7 @@
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
+    "fake-indexeddb": "^6.2.9",
     "jest": "^30.5.1",
     "jest-environment-jsdom": "^30.5.0",
     "prettier": "^3.9.6"

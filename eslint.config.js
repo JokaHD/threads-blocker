@@ -28,8 +28,10 @@ export default [
         cancelAnimationFrame: 'readonly',
         Event: 'readonly',
         NodeFilter: 'readonly',
+        Node: 'readonly',
         CustomEvent: 'readonly',
         MouseEvent: 'readonly',
+        KeyboardEvent: 'readonly',
         CSS: 'readonly',
         location: 'readonly',
         getComputedStyle: 'readonly',
@@ -41,6 +43,8 @@ export default [
         chrome: 'readonly',
         // Node/Web APIs
         URLSearchParams: 'readonly',
+        crypto: 'readonly',
+        indexedDB: 'readonly',
         // Jest globals
         jest: 'readonly',
         describe: 'readonly',

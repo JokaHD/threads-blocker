@@ -9,11 +9,14 @@ import {
 } from './persistence.js';
 import { MessageType } from '../shared/messages.js';
 import { ErrorType, BlockState, Timing } from '../shared/constants.js';
+import { KeywordStats } from './keyword-stats.js';
+import { KeywordStorageKey } from '../shared/keywords.js';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const queue = new QueueManager({ dispatchIntervalMs: Timing.BLOCK_INTERVAL });
 const rateLimitHandler = new RateLimitHandler();
+const keywordStats = new KeywordStats();
 
 // ── Queue persistence & notification ─────────────────────────────────────────
 
@@ -139,6 +142,9 @@ async function handleMessage(message, sender) {
           queue.onUnblockComplete(userId, true);
         } else {
           queue.onTaskComplete(userId, true);
+          // Not awaited: the queue must not wait on stats IO (the update
+          // chain never rejects)
+          keywordStats.onBlocked(item.username);
         }
         return { ok: true };
       }
@@ -243,6 +249,11 @@ async function handleMessage(message, sender) {
       return { ok: true };
     }
 
+    case MessageType.KEYWORD_HITS: {
+      await keywordStats.recordHits(message.hits ?? []);
+      return { ok: true };
+    }
+
     default:
       return { error: `Unknown message type: ${type}` };
   }
@@ -260,4 +271,15 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       queueNotify: { ts: Date.now(), items: queue.getAll(), status: buildStatus() },
     });
   }
+});
+
+// ── Keyword highlight ─────────────────────────────────────────────────────────
+
+// Keywords are edited in the in-page manager; deleted ones take their stats along
+chrome.storage.onChanged.addListener((changes, area) => {
+  const change = changes[KeywordStorageKey.KEYWORDS];
+  if (area !== 'local' || !change) return;
+  const remaining = new Set((change.newValue ?? []).map((k) => k.id));
+  const removed = (change.oldValue ?? []).map((k) => k.id).filter((id) => !remaining.has(id));
+  if (removed.length > 0) keywordStats.removeKeywords(removed);
 });
