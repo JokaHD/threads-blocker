@@ -335,6 +335,19 @@ describe('KeywordHighlighter', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  test('an orphaned instance detaches but leaves the shared highlight entry', async () => {
+    await start({ keywords: [KW('k1', '詐騙')] });
+    send.mockRejectedValue(new Error('Extension context invalidated.'));
+    track(addPost('fake_user', '<p>詐騙</p>', 'p1'), 'fake_user');
+    delete chrome.runtime.id;
+
+    await highlighter.flush();
+
+    expect(chrome.storage.onChanged.removeListener).toHaveBeenCalled();
+    expect(registry.delete).not.toHaveBeenCalled();
+    expect(painted()).toEqual(['詐騙']);
+  });
+
   test('works without the Highlight API: no painting, hits still reported', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     await start({ keywords: [KW('k1', '詐騙')] }, { highlights: undefined });

@@ -81,12 +81,16 @@ export class KeywordHighlighter {
   }
 
   destroy() {
+    this._detach();
+    this._highlights?.delete(KEYWORD_HIGHLIGHT_NAME);
+  }
+
+  _detach() {
     chrome.storage.onChanged.removeListener(this._onStorageChange);
     window.removeEventListener('pagehide', this._onPageHide);
     document.removeEventListener('visibilitychange', this._onVisibility);
     clearInterval(this._flushTimer);
     this._flushTimer = null;
-    this._highlights?.delete(KEYWORD_HIGHLIGHT_NAME);
   }
 
   /** @param {(on: boolean) => void} callback */
@@ -144,8 +148,12 @@ export class KeywordHighlighter {
       await this._send({ type: MessageType.KEYWORD_HITS, hits });
     } catch (err) {
       if (!chrome.runtime?.id) {
-        // Extension reloaded or removed: this content script is orphaned
+        // Extension reloaded or removed: this content script is orphaned.
+        // Stop timers and listeners but leave CSS.highlights alone — the
+        // registry is per document, so a freshly injected instance may
+        // already own the entry
         this._stopped = true;
+        this._detach();
         return;
       }
       for (const hit of hits) this._queue(hit.postKey, hit.username, hit.keywordIds);

@@ -28,7 +28,7 @@ export class KeywordManager {
     this._keywords = [];
     this._enabled = true;
     this._stats = null;
-    // Keywords added while this page is open stay on top until reload
+    // Keywords added while the overlay is open stay on top until it closes
     this._pinned = new Set();
     this._pendingDelete = null; // { id, timer }
     this._destroyed = false;
