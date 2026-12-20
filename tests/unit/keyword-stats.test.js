@@ -1,21 +1,58 @@
 import { setupChromeMocks, resetChromeMocks } from '../setup.js';
+import { IDBFactory } from 'fake-indexeddb';
 import { KeywordStats } from '../../src/background/keyword-stats.js';
+import { createPostStore } from '../../src/background/keyword-post-store.js';
 import { KeywordLimits } from '../../src/shared/keywords.js';
 
 setupChromeMocks();
 
-const read = async () => (await chrome.storage.local.get('keywordStats')).keywordStats;
+const readStored = async () => (await chrome.storage.local.get('keywordStats')).keywordStats;
 const hit = (postKey, username, ...keywordIds) => ({ postKey, username, keywordIds });
 
 describe('KeywordStats', () => {
   let stats;
   let now;
+  let postStore;
+
+  // Totals from chrome.storage, posts from IndexedDB, as one object
+  const read = async () => {
+    const stored = await readStored();
+    return stored && { ...stored, posts: await postStore.load() };
+  };
 
   beforeEach(async () => {
     resetChromeMocks();
     await chrome.storage.local.set({ keywords: [{ id: 'k1' }, { id: 'k2' }] });
     now = 1000;
-    stats = new KeywordStats({ now: () => now });
+    postStore = createPostStore({ idb: new IDBFactory() });
+    stats = new KeywordStats({ now: () => now, postStore });
+  });
+
+  test('keeps the post table out of chrome.storage', async () => {
+    await stats.recordHits([hit('p1', 'a', 'k1')]);
+
+    expect(await readStored()).toEqual({
+      since: 1000,
+      perKeyword: { k1: { hits: 1, blocked: 0 } },
+    });
+    expect(await postStore.load()).toEqual({
+      p1: { username: 'a', keywordIds: ['k1'], ts: 1000, blocked: false },
+    });
+  });
+
+  test('moves a post table stored by an earlier build into IndexedDB', async () => {
+    await chrome.storage.local.set({
+      keywordStats: {
+        since: 5,
+        perKeyword: { k1: { hits: 1, blocked: 0 } },
+        posts: { p1: { username: 'a', keywordIds: ['k1'], ts: 5, blocked: false } },
+      },
+    });
+
+    await stats.recordHits([hit('p1', 'a', 'k1'), hit('p2', 'b', 'k1')]);
+
+    expect(await readStored()).toEqual({ since: 5, perKeyword: { k1: { hits: 2, blocked: 0 } } });
+    expect(Object.keys(await postStore.load())).toEqual(['p1', 'p2']);
   });
 
   test('ignores hits for keywords no longer in the list', async () => {
@@ -124,6 +161,18 @@ describe('KeywordStats', () => {
 
     expect(error).toHaveBeenCalled();
     expect((await read()).posts.p2).toBeDefined();
+    error.mockRestore();
+  });
+
+  test('saves posts before totals, so a failed totals write never double counts', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    chrome.storage.local.set.mockRejectedValueOnce(new Error('quota'));
+
+    await stats.recordHits([hit('p1', 'a', 'k1')]);
+    await stats.recordHits([hit('p1', 'a', 'k1')]);
+
+    expect(await readStored()).toBeUndefined();
+    expect((await postStore.load()).p1.keywordIds).toEqual(['k1']);
     error.mockRestore();
   });
 });

@@ -1,5 +1,7 @@
 /**
- * Keyword stats — the only writer of `keywordStats`.
+ * Keyword stats — the only writer of `keywordStats` ({since, perKeyword},
+ * read by the keyword manager) and of the hit-post table (IndexedDB, see
+ * keyword-post-store.js).
  *
  * A post counts once per keyword (deduped by post key). When a user is
  * blocked through the queue, every hit post of theirs not yet attributed is
@@ -8,15 +10,17 @@
  */
 
 import { KeywordStorageKey, KeywordLimits } from '../shared/keywords.js';
+import { createPostStore } from './keyword-post-store.js';
 
 const KEY = KeywordStorageKey.STATS;
 
 export class KeywordStats {
   /**
-   * @param {{now?: () => number}} [options]
+   * @param {{now?: () => number, postStore?: ReturnType<typeof createPostStore>}} [options]
    */
-  constructor({ now = () => Date.now() } = {}) {
+  constructor({ now = () => Date.now(), postStore = createPostStore() } = {}) {
     this._now = now;
+    this._posts = postStore;
     this._chain = Promise.resolve();
   }
 
@@ -94,9 +98,22 @@ export class KeywordStats {
     this._chain = this._chain
       .then(async () => {
         const result = await chrome.storage.local.get([KEY, KeywordStorageKey.KEYWORDS]);
-        const stats = result[KEY] ?? { since: this._now(), perKeyword: {}, posts: {} };
+        const stored = result[KEY];
+        const stats = {
+          since: stored?.since ?? this._now(),
+          perKeyword: stored?.perKeyword ?? {},
+          // Earlier builds kept the table inside keywordStats; it moves out
+          // on the first save
+          posts: (await this._posts.load()) ?? stored?.posts ?? {},
+        };
         const liveIds = new Set((result[KeywordStorageKey.KEYWORDS] ?? []).map((k) => k.id));
-        if (mutate(stats, liveIds)) await chrome.storage.local.set({ [KEY]: stats });
+        if (!mutate(stats, liveIds)) return;
+        // Posts first: if the totals write then fails, a re-sent hit is
+        // deduped (counted short) rather than counted twice
+        await this._posts.save(stats.posts);
+        await chrome.storage.local.set({
+          [KEY]: { since: stats.since, perKeyword: stats.perKeyword },
+        });
       })
       .catch((err) => console.error('[ThreadBlocker] Keyword stats update failed:', err));
     return this._chain;

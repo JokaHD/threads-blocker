@@ -4,6 +4,7 @@
  */
 
 import { jest } from '@jest/globals';
+import 'fake-indexeddb/auto';
 import {
   setupChromeMocks,
   resetChromeMocks,
@@ -654,6 +655,13 @@ describe('Service Worker', () => {
 
     beforeEach(async () => {
       await mockStorage.set({ keywords: [{ id: 'k1' }, { id: 'k2' }] });
+      // The hit-post table outlives resetChromeMocks; the open connection
+      // closes on versionchange so the delete goes through
+      await new Promise((resolve, reject) => {
+        const req = indexedDB.deleteDatabase('threads-blocker');
+        req.onsuccess = resolve;
+        req.onerror = () => reject(req.error);
+      });
     });
 
     test('hits for a keyword no longer in the list are dropped', async () => {
@@ -666,8 +674,10 @@ describe('Service Worker', () => {
       });
 
       const stats = await readStats();
-      expect(stats.perKeyword).toEqual({ k1: { hits: 1, blocked: 0 } });
-      expect(Object.keys(stats.posts)).toEqual(['p1']);
+      expect(stats).toEqual({
+        since: expect.any(Number),
+        perKeyword: { k1: { hits: 1, blocked: 0 } },
+      });
     });
 
     test('KEYWORD_HITS records stats', async () => {

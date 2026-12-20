@@ -8,7 +8,8 @@ export const KeywordStorageKey = {
   ENABLED: 'keywordHighlightEnabled',
   // Array<{ id, text, enabled, createdAt }>, written by the keyword manager
   KEYWORDS: 'keywords',
-  // { since, perKeyword, posts }, written only by the service worker
+  // { since, perKeyword }, written only by the service worker (the hit-post
+  // table lives in its IndexedDB, see background/keyword-post-store.js)
   STATS: 'keywordStats',
 };
 

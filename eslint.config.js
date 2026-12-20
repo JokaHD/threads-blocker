@@ -43,6 +43,7 @@ export default [
         // Node/Web APIs
         URLSearchParams: 'readonly',
         crypto: 'readonly',
+        indexedDB: 'readonly',
         // Jest globals
         jest: 'readonly',
         describe: 'readonly',
