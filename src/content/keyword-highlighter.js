@@ -278,12 +278,17 @@ export class KeywordHighlighter {
 const LINE_BREAK_TAGS = new Set(['BR', 'DIV', 'P', 'LI']);
 
 /**
- * Whether the page separates two consecutive body nodes: a line break or
- * block between them, or text left out of the body (a mention link).
- * Inline wrappers (<b>, <span>) join, so a word split by formatting still
- * matches. Walks only the few nodes between the two.
+ * Whether the page separates two consecutive body nodes: a block that ends
+ * after `from` or starts before `to`, a <br>, or text left out of the body
+ * (a mention link). Inline wrappers (<b>, <span>) join, so a word split by
+ * formatting still matches. Walks only the few nodes between the two.
  */
 function breaksBetween(container, from, to) {
+  // Blocks closing after `from`: the walk below never visits them
+  for (let el = from.parentElement; el && el !== container && !el.contains(to);) {
+    if (LINE_BREAK_TAGS.has(el.tagName)) return true;
+    el = el.parentElement;
+  }
   const walker = document.createTreeWalker(
     container,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT

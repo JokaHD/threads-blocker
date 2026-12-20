@@ -303,6 +303,8 @@ describe('KeywordHighlighter', () => {
   test.each([
     ['a <br>', '<p>台<br>灣</p>'],
     ['separate blocks', '<div><p>台</p><p>灣</p></div>'],
+    ['the end of a block', '<div><p>台</p>灣</div>'],
+    ['the end of a block, into inline text', '<p>台</p><span>灣</span>'],
     ['text left out of the body', '<p>台<span class="meta">@fake</span>灣</p>'],
   ])('no match across %s', async (_, html) => {
     await start({ keywords: [KW('k1', '台灣')] });
