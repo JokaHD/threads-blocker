@@ -28,6 +28,7 @@ export default [
         cancelAnimationFrame: 'readonly',
         Event: 'readonly',
         NodeFilter: 'readonly',
+        Node: 'readonly',
         CustomEvent: 'readonly',
         MouseEvent: 'readonly',
         KeyboardEvent: 'readonly',

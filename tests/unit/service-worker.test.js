@@ -652,6 +652,10 @@ describe('Service Worker', () => {
     // Listener work that isn't awaited by the event (storage.onChanged)
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     const readStats = async () => (await mockStorage.get('keywordStats')).keywordStats;
+    // TASK_RESULT answers before the stats update lands (not awaited)
+    const waitFor = async (check) => {
+      for (let i = 0; i < 50 && !(await check()); i++) await settle();
+    };
 
     beforeEach(async () => {
       await mockStorage.set({ keywords: [{ id: 'k1' }, { id: 'k2' }] });
@@ -699,6 +703,7 @@ describe('Service Worker', () => {
       await dispatchNext();
 
       await sendMessage({ type: MessageType.TASK_RESULT, userId: 'u1', success: true });
+      await waitFor(async () => (await readStats()).perKeyword.k1.blocked > 0);
 
       expect((await readStats()).perKeyword.k1).toEqual({ hits: 1, blocked: 1 });
     });

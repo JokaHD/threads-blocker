@@ -142,7 +142,9 @@ async function handleMessage(message, sender) {
           queue.onUnblockComplete(userId, true);
         } else {
           queue.onTaskComplete(userId, true);
-          await keywordStats.onBlocked(item.username);
+          // Not awaited: the queue must not wait on stats IO (the update
+          // chain never rejects)
+          keywordStats.onBlocked(item.username);
         }
         return { ok: true };
       }

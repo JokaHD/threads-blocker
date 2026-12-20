@@ -300,6 +300,25 @@ describe('KeywordHighlighter', () => {
     expect(highlighter.getDebugState().noBodyText).toBe(1);
   });
 
+  test.each([
+    ['a <br>', '<p>台<br>灣</p>'],
+    ['separate blocks', '<div><p>台</p><p>灣</p></div>'],
+    ['text left out of the body', '<p>台<span class="meta">@fake</span>灣</p>'],
+  ])('no match across %s', async (_, html) => {
+    await start({ keywords: [KW('k1', '台灣')] });
+    track(addPost('fake_user', html), 'fake_user');
+    await highlighter.flush();
+
+    expect(painted()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test('ranges after a line break land on the right text', async () => {
+    await start({ keywords: [KW('k1', '詐騙')] });
+    track(addPost('fake_user', '<p>詐騙</p><p>又是詐騙</p>'), 'fake_user');
+    expect(painted()).toEqual(['詐騙', '詐騙']);
+  });
+
   test('counts fallback post keys', async () => {
     await start({ keywords: [KW('k1', '詐騙')] });
     track(addPost('fake_user', '<p>詐騙</p>'), 'fake_user');

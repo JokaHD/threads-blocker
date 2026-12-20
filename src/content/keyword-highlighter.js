@@ -185,9 +185,13 @@ export class KeywordHighlighter {
     }
     const segments = [];
     let text = '';
+    let prev = null;
     for (const node of nodes) {
+      // A keyword never contains a newline, so no match spans a break
+      if (prev && breaksBetween(container, prev, node)) text += '\n';
       segments.push({ node, start: text.length, length: node.data.length });
       text += node.data;
+      prev = node;
     }
     return { text, segments, matches: [] };
   }
@@ -268,6 +272,31 @@ export class KeywordHighlighter {
     const theme = this._siteRule.getTheme?.();
     if (theme) document.documentElement.dataset.tbTheme = theme;
   }
+}
+
+// Elements that start a new line between two body text nodes
+const LINE_BREAK_TAGS = new Set(['BR', 'DIV', 'P', 'LI']);
+
+/**
+ * Whether the page separates two consecutive body nodes: a line break or
+ * block between them, or text left out of the body (a mention link).
+ * Inline wrappers (<b>, <span>) join, so a word split by formatting still
+ * matches. Walks only the few nodes between the two.
+ */
+function breaksBetween(container, from, to) {
+  const walker = document.createTreeWalker(
+    container,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
+  );
+  walker.currentNode = from;
+  for (let node = walker.nextNode(); node && node !== to; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.data.trim()) return true;
+    } else if (LINE_BREAK_TAGS.has(node.tagName)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function sameBody(a, b) {
