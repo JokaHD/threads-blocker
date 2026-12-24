@@ -502,6 +502,7 @@ describe('InlineControls', () => {
         cancelable: true,
         clientX: x,
         clientY: 0,
+        detail: 1,
         ...init,
       });
       target.dispatchEvent(e);
@@ -571,7 +572,7 @@ describe('InlineControls', () => {
       expect(quickAdd()).toBeNull();
     });
 
-    test('a click on text that is still selected toggles the account', () => {
+    test('moving less than the threshold is a click, even with text selected', () => {
       inlineControls._enterBlockMode();
       drag(4);
       expect(mockSelectionManager.toggle).toHaveBeenCalledWith('alice');
@@ -585,6 +586,61 @@ describe('InlineControls', () => {
       fire('mouseup', el, 140);
       fire('click', el, 140);
       expect(mockSelectionManager.toggle).toHaveBeenCalledWith('alice');
+    });
+
+    test('a sloppy click right after a drag ignores the old selection', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      const el = text('bob').parentElement;
+      fire('mousedown', el, 300); // selects nothing new
+      fire('mouseup', el, 320);
+      fire('click', el, 320);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('bob');
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('dragging on the second press of a double click undoes the first toggle', () => {
+      inlineControls._enterBlockMode();
+      const el = text('alice').parentElement;
+      fire('mousedown', el, 100);
+      fire('mouseup', el, 100);
+      fire('click', el, 100);
+      drag(40, { detail: 2 });
+      expect(mockSelectionManager.toggle.mock.calls).toEqual([['alice'], ['alice']]);
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('dragging again right after a drag selects nobody', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      drag(40, { detail: 2 });
+      expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+      expect(quickAdd()).not.toBeNull();
+    });
+
+    test('a keyboard click after a drag is never swallowed', () => {
+      inlineControls._enterBlockMode();
+      const node = text('alice');
+      fire('mousedown', node.parentElement, 100);
+      selectText(node, 2, node, 4);
+      fire('mouseup', node.parentElement, 140); // no click follows
+      const onClick = jest.fn();
+      container.addEventListener('click', onClick);
+      fire('click', container, 0, { detail: 0 });
+      expect(onClick).toHaveBeenCalled();
+    });
+
+    test('a route change and destroy both remove the button', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      window.dispatchEvent(new Event('tb-route-change'));
+      expect(quickAdd()).toBeNull();
+
+      inlineControls._enterBlockMode();
+      drag(40);
+      inlineControls.destroy();
+      drag(40);
+      expect(quickAdd()).toBeNull();
     });
 
     test('a sloppy shift+click still selects the range', () => {

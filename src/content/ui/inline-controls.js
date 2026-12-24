@@ -41,8 +41,8 @@ export class InlineControls {
     this._keywordToggle = null;
     this._keywordOverlay = null;
     this._quickAdd = null;
-    // Where the current press started, and whether it ended as a text drag
-    this._pressStart = null;
+    // The mouse press in progress, and whether the last one dragged over text
+    this._press = null;
     this._textDragged = false;
     this._pressHandler = null;
     this._releaseHandler = null;
@@ -84,9 +84,8 @@ export class InlineControls {
 
       // The browser still sends a click after a drag, to the common ancestor
       // of both ends — so this comes before looking for a comment. Swallowed,
-      // or Threads would open the post.
-      if (this._textDragged) {
-        this._textDragged = false;
+      // or Threads would open the post. Keyboard clicks (detail 0) aren't it.
+      if (this._textDragged && e.detail > 0) {
         e.preventDefault();
         e.stopPropagation();
         return;
@@ -121,19 +120,27 @@ export class InlineControls {
 
     // Click selects an account, drag selects text: tell them apart on release
     this._pressHandler = (e) => {
+      // The second press of a double click belongs to the first: its click
+      // has to undo that one's toggle even if the pointer drags. After a drag
+      // there is nothing to undo.
+      const continuesClick = e.detail > 1 && !this._textDragged;
       this._textDragged = false;
+      this._press = null;
+      if (!this._blockMode || e.button !== 0 || continuesClick) return;
       // Shift+click extends the browser's selection as well; it stays a range
       // select however far the pointer slips
-      const ignored = !this._blockMode || e.button !== 0 || e.shiftKey || this._quickAdd.isOwnUI(e);
-      this._pressStart = ignored ? null : { x: e.clientX, y: e.clientY };
+      if (e.shiftKey || this._quickAdd.isOwnUI(e)) return;
+      this._press = { x: e.clientX, y: e.clientY };
+      // Start clean: pressing on selected text would drag that text (no
+      // mouseup, no click), and pressing where text can't be selected would
+      // leave the old selection for the release to find
+      document.getSelection()?.removeAllRanges();
     };
     this._releaseHandler = (e) => {
-      const start = this._pressStart;
-      if (!start || e.button !== 0) return;
-      this._pressStart = null;
-      // Both are needed: a click on selected text only clears the selection
-      // after its click event, and a sloppy click may select nothing
-      const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      const press = this._press;
+      if (!press || e.button !== 0) return;
+      this._press = null;
+      const distance = Math.hypot(e.clientX - press.x, e.clientY - press.y);
       if (distance < DRAG_THRESHOLD_PX) return;
       const selection = document.getSelection();
       if (!selection?.toString().trim()) return;
@@ -621,7 +628,7 @@ export class InlineControls {
 
   _exitBlockMode() {
     this._blockMode = false;
-    this._pressStart = null;
+    this._press = null;
     this._quickAdd?.hide();
 
     // Show FAB, hide card
