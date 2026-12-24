@@ -1,6 +1,7 @@
 import {
   normalizeKeyword,
   isDuplicate,
+  appendKeyword,
   findMatches,
   formatBlockRate,
   hashText,
@@ -28,6 +29,40 @@ describe('isDuplicate', () => {
   test('compares case-insensitively', () => {
     expect(isDuplicate('LINE', [{ text: 'line' }])).toBe(true);
     expect(isDuplicate('lin', [{ text: 'line' }])).toBe(false);
+  });
+});
+
+describe('appendKeyword', () => {
+  const list = [{ id: 'k1', text: 'LINE', enabled: false, createdAt: 1 }];
+  const meta = { id: 'new', now: 42 };
+
+  test('appends the trimmed keyword without touching the original list', () => {
+    const result = appendKeyword(list, '  詐騙 ', meta);
+    expect(result.status).toBe('added');
+    expect(result.list).toEqual([
+      list[0],
+      { id: 'new', text: '詐騙', enabled: true, createdAt: 42 },
+    ]);
+    expect(list).toHaveLength(1);
+  });
+
+  test.each([
+    ['duplicate', 'line'],
+    ['empty', '   '],
+    ['too-long', 'a'.repeat(KeywordLimits.MAX_LENGTH + 1)],
+  ])('%s: leaves the list as it is', (status, raw) => {
+    const result = appendKeyword(list, raw, meta);
+    expect(result.status).toBe(status);
+    expect(result.list).toBe(list);
+  });
+
+  test('full: refuses past the limit, but still reports a duplicate as such', () => {
+    const full = Array.from({ length: KeywordLimits.MAX_COUNT }, (_, i) => ({
+      id: `k${i}`,
+      text: `字${i}`,
+    }));
+    expect(appendKeyword(full, '詐騙', meta).status).toBe('full');
+    expect(appendKeyword(full, '字0', meta).status).toBe('duplicate');
   });
 });
 

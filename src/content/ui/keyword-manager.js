@@ -10,12 +10,18 @@
 import {
   KeywordStorageKey,
   KeywordLimits,
-  normalizeKeyword,
-  isDuplicate,
+  appendKeyword,
   formatBlockRate,
 } from '../../shared/keywords.js';
 
 const DELETE_CONFIRM_MS = 3000;
+
+function refusalMessage(status, raw) {
+  if (status === 'empty') return '請輸入關鍵字';
+  if (status === 'too-long') return `關鍵字最多 ${KeywordLimits.MAX_LENGTH} 字`;
+  if (status === 'full') return `最多 ${KeywordLimits.MAX_COUNT} 個關鍵字`;
+  return `「${raw.trim()}」已在清單中`;
+}
 
 export class KeywordManager {
   /**
@@ -119,22 +125,14 @@ export class KeywordManager {
 
   _add(raw) {
     if (!this._loaded) return undefined;
-    const text = normalizeKeyword(raw);
-    if (!text) {
-      return this._showError(
-        String(raw ?? '').trim() ? `關鍵字最多 ${KeywordLimits.MAX_LENGTH} 字` : '請輸入關鍵字'
-      );
-    }
-    if (isDuplicate(text, this._keywords)) return this._showError(`「${text}」已在清單中`);
-    if (this._keywords.length >= KeywordLimits.MAX_COUNT) {
-      return this._showError(`最多 ${KeywordLimits.MAX_COUNT} 個關鍵字`);
-    }
+    const id = this._newId();
+    const { status, list } = appendKeyword(this._keywords, raw, { id, now: Date.now() });
+    if (status !== 'added') return this._showError(refusalMessage(status, raw));
 
-    const keyword = { id: this._newId(), text, enabled: true, createdAt: Date.now() };
-    this._pinned.add(keyword.id);
+    this._pinned.add(id);
     this._input.value = '';
     this._showError(null);
-    return this._saveKeywords([...this._keywords, keyword]);
+    return this._saveKeywords(list);
   }
 
   _toggleKeyword(id) {

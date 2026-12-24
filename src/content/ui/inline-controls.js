@@ -9,9 +9,13 @@ import { KeywordStorageKey } from '../../shared/keywords.js';
 import { Icons } from './icons.js';
 import { getUIContainer, getStackContainer } from './shadow-host.js';
 import { KeywordOverlay } from './keyword-overlay.js';
+import { KeywordQuickAdd } from './keyword-quick-add.js';
 import { COMMENT_ID_ATTR } from '../../shared/constants.js';
 import { threadsSiteRule } from '../site-adapter.js';
 import { railTracker } from '../rail-tracker.js';
+
+// Pointer travel that makes a press a drag rather than a click
+const DRAG_THRESHOLD_PX = 5;
 
 export class InlineControls {
   constructor(selectionManager, idResolver, container = null) {
@@ -36,6 +40,12 @@ export class InlineControls {
     this._keywordRow = null;
     this._keywordToggle = null;
     this._keywordOverlay = null;
+    this._quickAdd = null;
+    // Where the current press started, and whether it ended as a text drag
+    this._pressStart = null;
+    this._textDragged = false;
+    this._pressHandler = null;
+    this._releaseHandler = null;
   }
 
   init() {
@@ -72,6 +82,16 @@ export class InlineControls {
       // always navigate, like the left nav, even if that drops a selection.
       if (railTracker.contains(e.target)) return;
 
+      // The browser still sends a click after a drag, to the common ancestor
+      // of both ends — so this comes before looking for a comment. Swallowed,
+      // or Threads would open the post.
+      if (this._textDragged) {
+        this._textDragged = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       const comment = e.target.closest(`[${COMMENT_ID_ATTR}]`);
       if (!comment) {
         // Unmarked comment (heuristic miss): don't let it navigate away —
@@ -99,6 +119,28 @@ export class InlineControls {
       this._updateHighlights();
     };
 
+    // Click selects an account, drag selects text: tell them apart on release
+    this._pressHandler = (e) => {
+      this._textDragged = false;
+      // Shift+click extends the browser's selection as well; it stays a range
+      // select however far the pointer slips
+      const ignored = !this._blockMode || e.button !== 0 || e.shiftKey || this._quickAdd.isOwnUI(e);
+      this._pressStart = ignored ? null : { x: e.clientX, y: e.clientY };
+    };
+    this._releaseHandler = (e) => {
+      const start = this._pressStart;
+      if (!start || e.button !== 0) return;
+      this._pressStart = null;
+      // Both are needed: a click on selected text only clears the selection
+      // after its click event, and a sloppy click may select nothing
+      const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      if (distance < DRAG_THRESHOLD_PX) return;
+      const selection = document.getSelection();
+      if (!selection?.toString().trim()) return;
+      this._textDragged = true;
+      this._quickAdd.show(selection);
+    };
+
     // Document-level hover handler
     this._hoverHandler = (e) => {
       if (!this._blockMode) return;
@@ -118,6 +160,8 @@ export class InlineControls {
     };
 
     // Attach at capture phase to intercept before Threads
+    document.addEventListener('mousedown', this._pressHandler, true);
+    document.addEventListener('mouseup', this._releaseHandler, true);
     document.addEventListener('click', this._clickHandler, true);
     document.addEventListener('mouseover', this._hoverHandler, true);
 
@@ -134,6 +178,7 @@ export class InlineControls {
     // Create confirmation dialog (in UI container, not stack)
     this._createConfirmDialog(uiContainer);
     this._keywordOverlay = new KeywordOverlay(uiContainer);
+    this._quickAdd = new KeywordQuickAdd(uiContainer, { siteRule: threadsSiteRule });
 
     // Check initial URL
     this._handleRouteChange();
@@ -576,6 +621,8 @@ export class InlineControls {
 
   _exitBlockMode() {
     this._blockMode = false;
+    this._pressStart = null;
+    this._quickAdd?.hide();
 
     // Show FAB, hide card
     if (this._fab) {
@@ -615,6 +662,10 @@ export class InlineControls {
   }
 
   destroy() {
+    if (this._pressHandler) {
+      document.removeEventListener('mousedown', this._pressHandler, true);
+      document.removeEventListener('mouseup', this._releaseHandler, true);
+    }
     if (this._clickHandler) {
       document.removeEventListener('click', this._clickHandler, true);
     }

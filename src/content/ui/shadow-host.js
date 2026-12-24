@@ -518,6 +518,43 @@ function getExtensionStyles() {
     /* ============================================================
        Keyword manager overlay — modal over the page (keyword-overlay.js)
        ============================================================ */
+    /* Quick-add button beside text selected in block mode */
+    .tb-kw-quick {
+      position: fixed;
+      padding: 4px;
+      background: var(--tb-bg);
+      border: 1px solid var(--tb-border);
+      border-radius: var(--tb-radius-sm);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      color: var(--tb-text);
+      font-size: 13px;
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+
+    .tb-kw-quick-btn {
+      padding: 4px 8px;
+      border: none;
+      border-radius: 6px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .tb-kw-quick-btn[hidden] {
+      display: none;
+    }
+
+    .tb-kw-quick-btn:hover {
+      background: var(--tb-bg-hover);
+    }
+
+    .tb-kw-quick-status:not(:empty) {
+      display: inline-block;
+      padding: 4px 8px;
+    }
+
     .tb-kw-overlay {
       position: fixed;
       inset: 0;

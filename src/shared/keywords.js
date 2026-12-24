@@ -40,6 +40,23 @@ export function isDuplicate(text, keywords) {
 }
 
 /**
+ * The list with a new keyword at the end — the one place that decides what
+ * may be added. Anything but `added` returns the list unchanged.
+ *
+ * @param {Array<{text: string}>} list
+ * @param {string} rawText
+ * @param {{id: string, now: number}} meta
+ * @returns {{status: 'added'|'duplicate'|'full'|'empty'|'too-long', list: object[]}}
+ */
+export function appendKeyword(list, rawText, { id, now }) {
+  const text = normalizeKeyword(rawText);
+  if (!text) return { status: String(rawText ?? '').trim() ? 'too-long' : 'empty', list };
+  if (isDuplicate(text, list)) return { status: 'duplicate', list };
+  if (list.length >= KeywordLimits.MAX_COUNT) return { status: 'full', list };
+  return { status: 'added', list: [...list, { id, text, enabled: true, createdAt: now }] };
+}
+
+/**
  * Lowercase without changing the string length, so match offsets still
  * index the original text (a few characters, e.g. 'İ', lowercase to two
  * code units — those are left as-is).
