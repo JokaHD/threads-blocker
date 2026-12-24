@@ -190,8 +190,12 @@ describe('KeywordQuickAdd', () => {
     ['已在清單中', () => [{ id: 'k1', text: '詐騙', enabled: true }]],
     ['已在清單中（停用中）', () => [{ id: 'k1', text: '詐騙', enabled: false }]],
     [
-      '最多 200 個關鍵字',
-      () => Array.from({ length: 200 }, (_, i) => ({ id: `k${i}`, text: `字${i}` })),
+      `最多 ${KeywordLimits.MAX_COUNT} 個關鍵字`,
+      () =>
+        Array.from({ length: KeywordLimits.MAX_COUNT }, (_, i) => ({
+          id: `k${i}`,
+          text: `字${i}`,
+        })),
     ],
   ])('refuses with "%s" and keeps the selection', async (message, keywords) => {
     stored.keywords = keywords();

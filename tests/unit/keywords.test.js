@@ -1,6 +1,6 @@
 import {
   normalizeKeyword,
-  isDuplicate,
+  findDuplicate,
   appendKeyword,
   findMatches,
   formatBlockRate,
@@ -25,10 +25,10 @@ describe('normalizeKeyword', () => {
   });
 });
 
-describe('isDuplicate', () => {
+describe('findDuplicate', () => {
   test('compares case-insensitively', () => {
-    expect(isDuplicate('LINE', [{ text: 'line' }])).toBe(true);
-    expect(isDuplicate('lin', [{ text: 'line' }])).toBe(false);
+    expect(findDuplicate('LINE', [{ text: 'line' }])).toEqual({ text: 'line' });
+    expect(findDuplicate('lin', [{ text: 'line' }])).toBeUndefined();
   });
 });
 

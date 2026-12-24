@@ -195,7 +195,7 @@ export class KeywordQuickAdd {
       // manager or another tab
       const data = await chrome.storage.local.get([KeywordStorageKey.KEYWORDS]);
       const current = data[KeywordStorageKey.KEYWORDS] ?? [];
-      const { status, list } = appendKeyword(current, text, {
+      const { status, list, existing } = appendKeyword(current, text, {
         id: this._newId(),
         now: Date.now(),
       });
@@ -206,7 +206,6 @@ export class KeywordQuickAdd {
       if (status === 'full') {
         return { status, message: `最多 ${KeywordLimits.MAX_COUNT} 個關鍵字` };
       }
-      const existing = current.find((k) => k.text.toLowerCase() === text.toLowerCase());
       const off = existing?.enabled === false;
       return { status, message: off ? '已在清單中（停用中）' : '已在清單中' };
     } catch (e) {
