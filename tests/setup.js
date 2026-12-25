@@ -1,18 +1,20 @@
 // Mock chrome.storage.local
 const storageData = {};
+// Values are copied in and out, like the real chrome.storage: handing out
+// references would let a caller's in-place edit show up before it is saved
 export const mockStorage = {
   get: jest.fn((keys) => {
     if (typeof keys === 'string') {
-      return Promise.resolve({ [keys]: storageData[keys] });
+      return Promise.resolve({ [keys]: structuredClone(storageData[keys]) });
     }
     const result = {};
     for (const key of keys) {
-      if (storageData[key] !== undefined) result[key] = storageData[key];
+      if (storageData[key] !== undefined) result[key] = structuredClone(storageData[key]);
     }
     return Promise.resolve(result);
   }),
   set: jest.fn((items) => {
-    Object.assign(storageData, items);
+    Object.assign(storageData, structuredClone(items));
     return Promise.resolve();
   }),
   remove: jest.fn((keys) => {

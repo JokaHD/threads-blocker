@@ -45,6 +45,7 @@ export default [
         URLSearchParams: 'readonly',
         crypto: 'readonly',
         indexedDB: 'readonly',
+        structuredClone: 'readonly',
         // Jest globals
         jest: 'readonly',
         describe: 'readonly',
