@@ -491,6 +491,200 @@ describe('InlineControls', () => {
 
   // An unmarked comment (heuristic miss) would otherwise navigate to its
   // permalink, and the route change wipes the entire selection.
+  describe('dragging over text in block mode', () => {
+    let page;
+
+    const text = (user) =>
+      page.querySelector(`[${COMMENT_ID_ATTR}="${user}"] span[dir] > span`).firstChild;
+    const fire = (type, target, x, init = {}) => {
+      const e = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: 0,
+        detail: 1,
+        ...init,
+      });
+      target.dispatchEvent(e);
+      return e;
+    };
+    const selectText = (from, a, to, b) => {
+      const range = document.createRange();
+      range.setStart(from, a);
+      range.setEnd(to, b);
+      document.getSelection().removeAllRanges();
+      document.getSelection().addRange(range);
+    };
+    const quickAdd = () => container.querySelector('.tb-kw-quick');
+
+    beforeEach(() => {
+      window.Range.prototype.getClientRects = () => [
+        { left: 10, top: 10, right: 50, bottom: 30, width: 40 },
+      ];
+      page = document.createElement('div');
+      page.innerHTML = ['alice', 'bob']
+        .map(
+          (u) =>
+            `<div ${COMMENT_ID_ATTR}="${u}"><span dir="auto"><span>這是詐騙集團</span></span></div>`
+        )
+        .join('');
+      document.body.appendChild(page);
+      inlineControls.init();
+    });
+
+    afterEach(() => {
+      document.getSelection().removeAllRanges();
+      delete window.Range.prototype.getClientRects;
+      page.remove();
+    });
+
+    /** Press, select two characters while moving `dx`, release, click */
+    const drag = (dx, init) => {
+      const node = text('alice');
+      fire('mousedown', node.parentElement, 100, init);
+      selectText(node, 2, node, 4);
+      fire('mouseup', node.parentElement, 100 + dx, init);
+      return fire('click', node.parentElement, 100 + dx, init);
+    };
+
+    test('offers the keyword, swallows the click and selects nobody', () => {
+      inlineControls._enterBlockMode();
+      const onPageClick = jest.fn();
+      page.addEventListener('click', onPageClick);
+
+      const click = drag(40);
+
+      expect(quickAdd()).not.toBeNull();
+      expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+      expect(click.defaultPrevented).toBe(true);
+      expect(onPageClick).not.toHaveBeenCalled();
+    });
+
+    test('a drag across posts is swallowed too, with nothing to add', () => {
+      inlineControls._enterBlockMode();
+      fire('mousedown', text('alice').parentElement, 100);
+      selectText(text('alice'), 2, text('bob'), 2);
+      fire('mouseup', text('bob').parentElement, 200);
+      const click = fire('click', page, 200);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('moving less than the threshold is a click, even with text selected', () => {
+      inlineControls._enterBlockMode();
+      drag(4);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('alice');
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('a sloppy click that selected no text toggles the account', () => {
+      inlineControls._enterBlockMode();
+      const el = text('alice').parentElement;
+      fire('mousedown', el, 100);
+      fire('mouseup', el, 140);
+      fire('click', el, 140);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('alice');
+    });
+
+    test('a sloppy click right after a drag ignores the old selection', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      const el = text('bob').parentElement;
+      fire('mousedown', el, 300); // selects nothing new
+      fire('mouseup', el, 320);
+      fire('click', el, 320);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('bob');
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('dragging on the second press of a double click undoes the first toggle', () => {
+      inlineControls._enterBlockMode();
+      const el = text('alice').parentElement;
+      fire('mousedown', el, 100);
+      fire('mouseup', el, 100);
+      fire('click', el, 100);
+      drag(40, { detail: 2 });
+      expect(mockSelectionManager.toggle.mock.calls).toEqual([['alice'], ['alice']]);
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('dragging again right after a drag selects nobody', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      drag(40, { detail: 2 });
+      expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+      expect(quickAdd()).not.toBeNull();
+    });
+
+    test('a keyboard click after a drag is never swallowed', () => {
+      inlineControls._enterBlockMode();
+      const node = text('alice');
+      fire('mousedown', node.parentElement, 100);
+      selectText(node, 2, node, 4);
+      fire('mouseup', node.parentElement, 140); // no click follows
+      const onClick = jest.fn();
+      container.addEventListener('click', onClick);
+      fire('click', container, 0, { detail: 0 });
+      expect(onClick).toHaveBeenCalled();
+    });
+
+    test('a route change and destroy both remove the button', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      window.dispatchEvent(new Event('tb-route-change'));
+      expect(quickAdd()).toBeNull();
+
+      inlineControls._enterBlockMode();
+      drag(40);
+      inlineControls.destroy();
+      drag(40);
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('a sloppy shift+click still selects the range', () => {
+      inlineControls._enterBlockMode();
+      drag(40, { shiftKey: true });
+      expect(mockSelectionManager.onClick).toHaveBeenCalledWith('alice', true);
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('the click after a drag works as usual', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      const el = text('bob').parentElement;
+      fire('mousedown', el, 300);
+      fire('mouseup', el, 300);
+      fire('click', el, 300);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledTimes(1);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('bob');
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('slipping while pressing the button does not reset it', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      const button = quickAdd().querySelector('button');
+      fire('mousedown', button, 100);
+      fire('mouseup', button, 110);
+      expect(quickAdd().contains(button)).toBe(true);
+    });
+
+    test('leaving block mode removes the button', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      inlineControls._exitBlockMode();
+      expect(quickAdd()).toBeNull();
+    });
+
+    test('outside block mode nothing changes', () => {
+      const click = drag(40);
+      expect(click.defaultPrevented).toBe(false);
+      expect(quickAdd()).toBeNull();
+    });
+  });
+
   describe('navigation guard in block mode', () => {
     let host;
 

@@ -283,7 +283,7 @@ const LINE_BREAK_TAGS = new Set(['BR', 'DIV', 'P', 'LI']);
  * (a mention link). Inline wrappers (<b>, <span>) join, so a word split by
  * formatting still matches. Walks only the few nodes between the two.
  */
-function breaksBetween(container, from, to) {
+export function breaksBetween(container, from, to) {
   // Blocks closing after `from`: the walk below never visits them
   for (let el = from.parentElement; el && el !== container && !el.contains(to);) {
     if (LINE_BREAK_TAGS.has(el.tagName)) return true;

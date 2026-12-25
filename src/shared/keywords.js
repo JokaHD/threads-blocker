@@ -34,9 +34,28 @@ export function normalizeKeyword(text) {
   return trimmed;
 }
 
-export function isDuplicate(text, keywords) {
+/** @returns {object|undefined} the keyword already covering `text` */
+export function findDuplicate(text, keywords) {
   const lower = text.toLowerCase();
-  return keywords.some((k) => k.text.toLowerCase() === lower);
+  return keywords.find((k) => k.text.toLowerCase() === lower);
+}
+
+/**
+ * The list with a new keyword at the end — the one place that decides what
+ * may be added. Anything but `added` returns the list unchanged.
+ *
+ * @param {Array<{text: string}>} list
+ * @param {string} rawText
+ * @param {{id: string, now: number}} meta
+ * @returns {{status: 'added'|'duplicate'|'full'|'empty'|'too-long', list: object[], existing?: object}}
+ */
+export function appendKeyword(list, rawText, { id, now }) {
+  const text = normalizeKeyword(rawText);
+  if (!text) return { status: String(rawText ?? '').trim() ? 'too-long' : 'empty', list };
+  const existing = findDuplicate(text, list);
+  if (existing) return { status: 'duplicate', list, existing };
+  if (list.length >= KeywordLimits.MAX_COUNT) return { status: 'full', list };
+  return { status: 'added', list: [...list, { id, text, enabled: true, createdAt: now }] };
 }
 
 /**
