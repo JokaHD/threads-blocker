@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: April 13, 2026**
+**Last updated: December 25, 2026**
 
 ## Overview
 
@@ -12,18 +12,25 @@ Threads Blocker is a browser extension that helps you batch-block accounts on Th
 
 ## Data Storage
 
-The extension stores the following data locally in your browser using Chrome's `storage.local` API:
+The extension stores the following data locally in your browser, using Chrome's `storage.local` API and the extension's own IndexedDB database:
 
 | Data | Purpose | Retention |
 |------|---------|-----------|
 | Block queue | Track pending/completed block requests | Until you clear it |
 | Cooldown timer | Handle rate limiting | Temporary (expires automatically) |
+| Keyword list and highlight setting | Highlight the keywords you choose in posts | Until you delete the keywords or remove the extension |
+| Keyword statistics (posts seen and blocked, per keyword) | Show the counts in the keyword manager | Until you delete the keyword |
+| Posts that matched a keyword (post identifier, username, matched keywords, time, whether blocked) | Count each post once and attribute blocks to keywords | Until you delete the keyword; only the most recent 5,000 posts are kept |
 
 This data:
-- Never leaves your browser
+- Never leaves your browser, unless you export your keyword list (see below)
 - Is not sent to any external servers
 - Is not accessible to websites you visit
-- Can be cleared at any time via the extension panel
+- Can be cleared at any time via the extension panel and the keyword manager
+
+### Keyword export and import
+
+When you choose to export, the extension saves a JSON file to your computer containing only your keywords and whether each one is enabled. It contains no statistics, usernames or post data. When you choose to import, the file you pick is read locally. Neither action sends anything to a server.
 
 ## Permissions
 

@@ -251,4 +251,126 @@ describe('KeywordManager', () => {
 
     expect(cells(rows()[0])).toEqual(['', 'line', '500', '100', '20%', '✕']);
   });
+
+  describe('export and import', () => {
+    const status = () => root.querySelector('#km-transfer-status').textContent;
+    const exportBtn = () => root.querySelector('#km-export');
+    const texts = () => rows().map((tr) => tr.querySelector('.km-kw').textContent);
+    const fileOf = (keywords) =>
+      JSON.stringify({ format: 'threads-blocker-keywords', version: 1, keywords });
+
+    async function pick(file) {
+      const input = root.querySelector('#km-file');
+      Object.defineProperty(input, 'files', { configurable: true, value: file ? [file] : [] });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    }
+    const pickText = (text) => pick({ size: text.length, text: async () => text });
+
+    test('export downloads the list as a dated JSON file', async () => {
+      await mount({ keywords: KEYWORDS });
+      let blob;
+      let link;
+      URL.createObjectURL = jest.fn((b) => ((blob = b), 'blob:x'));
+      URL.revokeObjectURL = jest.fn();
+      const click = jest
+        .spyOn(window.HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(function () {
+          link = this;
+        });
+      jest.useFakeTimers();
+
+      exportBtn().click();
+      expect(link.download).toMatch(/^threads-blocker-keywords-\d{4}-\d{2}-\d{2}\.json$/);
+      expect(blob.type).toBe('application/json');
+      jest.runAllTimers();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+
+      click.mockRestore();
+      delete URL.createObjectURL;
+      delete URL.revokeObjectURL;
+    });
+
+    test('export is off while the list is empty, import is not', async () => {
+      await mount({});
+      expect(exportBtn().disabled).toBe(true);
+      expect(root.querySelector('#km-import').disabled).toBe(false);
+      submit('新的');
+      expect(exportBtn().disabled).toBe(false);
+    });
+
+    test('import merges in one write, puts new keywords on top and reports', async () => {
+      const data = await mount({ keywords: KEYWORDS, keywordStats: STATS });
+      await pickText(
+        fileOf([
+          { text: '甲', enabled: false },
+          { text: 'LINE', enabled: true },
+          { text: '乙', enabled: true },
+          { text: 'x'.repeat(31), enabled: true },
+        ])
+      );
+
+      expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+      expect(data.keywords.slice(0, 3)).toEqual(KEYWORDS);
+      expect(data.keywords[3]).toMatchObject({ text: '甲', enabled: false });
+      expect(texts()).toEqual(['甲', '乙', '詐騙', '加賴', 'line']);
+      expect(status()).toBe('新增 2 個，略過 2 個（重複 1、過長 1）');
+    });
+
+    test('nothing new leaves storage alone', async () => {
+      await mount({ keywords: KEYWORDS });
+      await pickText(fileOf([{ text: 'line', enabled: true }]));
+      expect(status()).toBe('沒有新增，略過 1 個（重複 1）');
+      await pickText(fileOf([]));
+      expect(status()).toBe('檔案裡沒有關鍵字');
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    test('a bad, newer, oversized or unreadable file changes nothing', async () => {
+      const data = await mount({ keywords: KEYWORDS });
+      await pickText('nope');
+      expect(status()).toContain('不是');
+      await pickText('{"format":"threads-blocker-keywords","version":2,"keywords":[]}');
+      expect(status()).toContain('較新');
+      const text = jest.fn();
+      await pick({ size: 5_000_000, text });
+      expect(text).not.toHaveBeenCalled();
+      expect(status()).toContain('不是');
+      await pick({ size: 1, text: async () => Promise.reject(new Error('gone')) });
+      expect(status()).toContain('無法讀取');
+      await pick(null);
+
+      expect(data.keywords).toBe(KEYWORDS);
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    test('a failed save is reported and the list goes back', async () => {
+      await mount({ keywords: KEYWORDS });
+      chrome.storage.local.set.mockRejectedValueOnce(new Error('quota'));
+      await pickText(fileOf([{ text: '甲' }]));
+      expect(status()).toContain('匯入失敗');
+      expect(texts()).not.toContain('甲');
+    });
+
+    test('keeps a keyword another tab added while the file was read', async () => {
+      const data = await mount({ keywords: KEYWORDS });
+      let answer;
+      await pick({ size: 1, text: () => new Promise((r) => (answer = r)) });
+      const other = { id: 'o', text: '別頁', enabled: true, createdAt: 9 };
+      await chrome.storage.local.set({ keywords: [...KEYWORDS, other] });
+      answer(fileOf([{ text: '甲' }]));
+      await settle();
+      expect(data.keywords.map((k) => k.text)).toEqual(['詐騙', '加賴', 'line', '別頁', '甲']);
+    });
+
+    test('closing the manager while the file is read drops the import', async () => {
+      await mount({ keywords: KEYWORDS });
+      let answer;
+      await pick({ size: 1, text: () => new Promise((r) => (answer = r)) });
+      manager.destroy();
+      answer(fileOf([{ text: '甲' }]));
+      await settle();
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+  });
 });

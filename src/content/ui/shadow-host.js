@@ -612,6 +612,13 @@ function getExtensionStyles() {
     .km {
       flex: 1;
       min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .km-scroll {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
       display: grid;
@@ -791,6 +798,45 @@ function getExtensionStyles() {
       margin: 0;
       color: var(--tb-text-muted);
       font-size: 12px;
+    }
+
+    /* Below the scroll area, so it stays in reach of a long list */
+    .km-bar {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 14px 8px 20px;
+      border-top: 1px solid var(--tb-border);
+      font-size: 12px;
+    }
+
+    .km-transfer-status {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      color: var(--tb-text);
+    }
+
+    .km-link {
+      flex: none;
+      padding: 4px 8px;
+      border: none;
+      border-radius: 6px;
+      background: none;
+      color: var(--tb-text-muted);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .km-link:hover:not(:disabled) {
+      background: var(--tb-bg-hover);
+      color: var(--tb-text);
+    }
+
+    .km-link:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
 
     .km-sr {
