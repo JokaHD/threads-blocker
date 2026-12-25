@@ -209,8 +209,8 @@ describe('InlineControls', () => {
       inlineControls.init();
       container.querySelector('.tb-fab').click(); // enter block mode
 
-      return () => {
-        const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      return (init = {}) => {
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
         layout.querySelector('.rail-link').dispatchEvent(click);
         return click;
       };
@@ -229,6 +229,15 @@ describe('InlineControls', () => {
 
       expect(clickRailLink().defaultPrevented).toBe(false);
       expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+    });
+
+    test('a double click that began on our own UI does not navigate', () => {
+      const clickRailLink = mountRail();
+      const press = new MouseEvent('mousedown', { bubbles: true, detail: 1 });
+      container.dispatchEvent(press);
+
+      expect(clickRailLink({ detail: 2 }).defaultPrevented).toBe(true);
+      expect(clickRailLink({ detail: 1 }).defaultPrevented).toBe(false);
     });
   });
 
@@ -669,6 +678,26 @@ describe('InlineControls', () => {
       fire('mousedown', button, 100);
       fire('mouseup', button, 110);
       expect(quickAdd().contains(button)).toBe(true);
+    });
+
+    test('the second click of a double click on the button selects nobody', () => {
+      inlineControls._enterBlockMode();
+      drag(40);
+      fire('mousedown', quickAdd().querySelector('button'), 100);
+      inlineControls._quickAdd.hide(); // added: the post is under the pointer now
+      const onPageClick = jest.fn();
+      page.addEventListener('click', onPageClick);
+      const el = text('alice').parentElement;
+
+      expect(fire('mousedown', el, 100, { detail: 2 }).defaultPrevented).toBe(true);
+      fire('mouseup', el, 100, { detail: 2 });
+      fire('click', el, 100, { detail: 2 });
+      expect(mockSelectionManager.toggle).not.toHaveBeenCalled();
+      expect(onPageClick).not.toHaveBeenCalled();
+
+      fire('mousedown', el, 100);
+      fire('click', el, 100);
+      expect(mockSelectionManager.toggle).toHaveBeenCalledWith('alice');
     });
 
     test('leaving block mode removes the button', () => {

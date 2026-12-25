@@ -182,18 +182,25 @@ export class KeywordQuickAdd {
 
     // The browser's selection color would cover the new highlight
     if (status === 'added') document.getSelection()?.removeAllRanges();
+    if (!message) {
+      this.hide();
+      return;
+    }
     el.querySelector('.tb-kw-quick-btn').hidden = true;
     el.querySelector('.tb-kw-quick-status').textContent = message;
     this._place();
     this._timer = setTimeout(() => this.hide(), status === 'added' ? ADDED_MS : REFUSED_MS);
   }
 
-  /** @returns {Promise<{status: string, message: string}>} */
+  /** @returns {Promise<{status: string, message: string|null}>} null: the page itself shows it */
   async _store(text) {
     try {
       // Read again right before writing: the list may have changed in the
       // manager or another tab
-      const data = await chrome.storage.local.get([KeywordStorageKey.KEYWORDS]);
+      const data = await chrome.storage.local.get([
+        KeywordStorageKey.KEYWORDS,
+        KeywordStorageKey.ENABLED,
+      ]);
       const current = data[KeywordStorageKey.KEYWORDS] ?? [];
       const { status, list, existing } = appendKeyword(current, text, {
         id: this._newId(),
@@ -201,7 +208,10 @@ export class KeywordQuickAdd {
       });
       if (status === 'added') {
         await chrome.storage.local.set({ [KeywordStorageKey.KEYWORDS]: list });
-        return { status, message: '已加入' };
+        // The new highlight is the confirmation; without it nothing on the
+        // page would change
+        const highlighted = data[KeywordStorageKey.ENABLED] !== false;
+        return { status, message: highlighted ? null : '已加入' };
       }
       if (status === 'full') {
         return { status, message: `最多 ${KeywordLimits.MAX_COUNT} 個關鍵字` };
