@@ -44,6 +44,8 @@ export class InlineControls {
     // The mouse press in progress, and whether the last one dragged over text
     this._press = null;
     this._textDragged = false;
+    // Whether the clicks in progress started on our own UI
+    this._uiPressed = false;
     this._pressHandler = null;
     this._releaseHandler = null;
   }
@@ -77,6 +79,14 @@ export class InlineControls {
     // Document-level click handler (always active, checks block mode)
     this._clickHandler = (e) => {
       if (!this._blockMode) return;
+
+      // The rest of a double click on our own UI: once the button is gone it
+      // lands on whatever is underneath, the rail included
+      if (this._leftOwnUI(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
 
       // The right rail is native Threads UI, never a target: its clicks
       // always navigate, like the left nav, even if that drops a selection.
@@ -120,6 +130,11 @@ export class InlineControls {
 
     // Click selects an account, drag selects text: tell them apart on release
     this._pressHandler = (e) => {
+      if (this._quickAdd.isOwnUI(e)) this._uiPressed = true;
+      else if (e.detail <= 1) this._uiPressed = false;
+      // Would select the word under the vanished button
+      if (this._blockMode && this._leftOwnUI(e)) e.preventDefault();
+
       // The second press of a double click belongs to the first: its click
       // has to undo that one's toggle even if the pointer drags. After a drag
       // there is nothing to undo.
@@ -218,6 +233,11 @@ export class InlineControls {
     if (this._blockMode) {
       this._exitBlockMode();
     }
+  }
+
+  /** A later click of a series that started on our own UI, now on the page */
+  _leftOwnUI(e) {
+    return this._uiPressed && e.detail > 1 && !this._quickAdd.isOwnUI(e);
   }
 
   _createCard(container) {

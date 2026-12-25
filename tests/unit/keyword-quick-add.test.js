@@ -160,13 +160,24 @@ describe('KeywordQuickAdd', () => {
     expect(quickAdd.isVisible).toBe(true);
   });
 
-  test('adds to the stored list, clears the selection, then goes away', async () => {
+  test('adds to the stored list and clears the selection, leaving only the highlight', async () => {
     stored.keywords = [{ id: 'k1', text: '加賴', enabled: true, createdAt: 1 }];
     showScam();
     button().click();
     await flush();
 
     expect(stored.keywords.map((k) => k.text)).toEqual(['加賴', '詐騙']);
+    expect(document.getSelection().rangeCount).toBe(0);
+    expect(quickAdd.isVisible).toBe(false);
+  });
+
+  test('says so when highlighting is off', async () => {
+    stored.keywordHighlightEnabled = false;
+    showScam();
+    button().click();
+    await flush();
+
+    expect(stored.keywords.map((k) => k.text)).toEqual(['詐騙']);
     expect(status().textContent).toBe('已加入');
     expect(status().getAttribute('role')).toBe('status');
     expect(button().hidden).toBe(true);
@@ -183,7 +194,7 @@ describe('KeywordQuickAdd', () => {
     el.click();
     await flush();
     expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
-    expect(status().textContent).toBe('已加入');
+    expect(stored.keywords).toHaveLength(1);
   });
 
   test.each([
