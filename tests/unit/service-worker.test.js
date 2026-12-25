@@ -649,13 +649,10 @@ describe('Service Worker', () => {
   });
 
   describe('keyword highlight', () => {
-    // Listener work that isn't awaited by the event (storage.onChanged)
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     const readStats = async () => (await mockStorage.get('keywordStats')).keywordStats;
-    // TASK_RESULT answers before the stats update lands (not awaited)
-    const waitFor = async (check) => {
-      for (let i = 0; i < 50 && !(await check()); i++) await settle();
-    };
+    // TASK_RESULT and storage.onChanged don't await their stats update. Updates
+    // run one at a time, so once an empty one answers, those before it are saved
+    const statsSaved = () => sendMessage({ type: MessageType.KEYWORD_HITS, hits: [] });
 
     beforeEach(async () => {
       await mockStorage.set({ keywords: [{ id: 'k1' }, { id: 'k2' }] });
@@ -703,7 +700,7 @@ describe('Service Worker', () => {
       await dispatchNext();
 
       await sendMessage({ type: MessageType.TASK_RESULT, userId: 'u1', success: true });
-      await waitFor(async () => (await readStats()).perKeyword.k1.blocked > 0);
+      await statsSaved();
 
       expect((await readStats()).perKeyword.k1).toEqual({ hits: 1, blocked: 1 });
     });
@@ -722,6 +719,7 @@ describe('Service Worker', () => {
         success: false,
         error: { status: 400, message: 'permanent' },
       });
+      await statsSaved();
 
       expect((await readStats()).perKeyword.k1.blocked).toBe(0);
     });
@@ -735,7 +733,7 @@ describe('Service Worker', () => {
       mockStorageOnChanged._fire({
         keywords: { oldValue: [{ id: 'k1' }, { id: 'k2' }], newValue: [{ id: 'k2' }] },
       });
-      await settle();
+      await statsSaved();
 
       expect((await readStats()).perKeyword).toEqual({ k2: { hits: 1, blocked: 0 } });
     });
