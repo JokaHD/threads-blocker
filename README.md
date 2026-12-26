@@ -18,7 +18,7 @@ A Chrome extension for batch-blocking accounts on Threads (threads.com), with ke
 
 ### From Chrome Web Store
 
-Coming soon.
+[Install Threads Blocker from the Chrome Web Store](https://chromewebstore.google.com/detail/threads-blocker/ckbpamhmgfoahmcmcejcmfnljcngpchf)
 
 ### Manual Installation (Developer Mode)
 
