@@ -36,6 +36,10 @@ export const mockResponses = {
   networkError: null,
 };
 
+// The patterns TokenProvider looks for in script text
+export const FAKE_TOKENS =
+  '"DTSGInitialData",[],{"token":"test-dtsg-token"} "LSD",[],{"token":"test-lsd-token"}';
+
 export async function setupApiMocks(page, scenario = 'blockSuccess') {
   await page.route('**/api/graphql', async (route) => {
     const response = mockResponses[scenario];
@@ -65,15 +69,10 @@ export async function injectFakeTokens(context) {
 }
 
 export async function injectFakeScripts(page) {
-  await page.addInitScript(() => {
-    // TokenProvider looks for these specific patterns in script textContent:
-    // - "DTSGInitialData",[],{"token":"..."}
-    // - "LSD",[],{"token":"..."}
+  await page.addInitScript((tokens) => {
     const script = document.createElement('script');
-    // The pattern matching looks for literal strings, so embed them directly
-    script.textContent =
-      '"DTSGInitialData",[],{"token":"test-dtsg-token"} "LSD",[],{"token":"test-lsd-token"}';
+    script.textContent = tokens;
     script.setAttribute('data-testid', 'fake-tokens');
     document.head.appendChild(script);
-  });
+  }, FAKE_TOKENS);
 }

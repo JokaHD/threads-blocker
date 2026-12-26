@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/extension.js';
-import { mockResponses, injectFakeTokens } from './mocks/threads-api.js';
+import { FAKE_TOKENS, mockResponses, injectFakeTokens } from './mocks/threads-api.js';
 
 // Meta's real throttle shape (HTTP 200 + GraphQL error code 1675004) must put
 // the queue into the 24h cooldown instead of burning items into FAILED.
@@ -8,7 +8,7 @@ import { mockResponses, injectFakeTokens } from './mocks/threads-api.js';
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 const STUB_PAGE = `<!doctype html><html><head>
-<script>"DTSGInitialData",[],{"token":"test-dtsg-token"} "LSD",[],{"token":"test-lsd-token"}</script>
+<script>${FAKE_TOKENS}</script>
 </head><body><main>stub</main></body></html>`;
 
 async function getServiceWorker(context) {
