@@ -19,6 +19,7 @@ export default [
         clearInterval: 'readonly',
         fetch: 'readonly',
         URL: 'readonly',
+        Blob: 'readonly',
         Element: 'readonly',
         HTMLElement: 'readonly',
         ShadowRoot: 'readonly',
