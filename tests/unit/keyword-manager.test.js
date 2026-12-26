@@ -88,6 +88,8 @@ describe('KeywordManager', () => {
     ]);
     expect(rows()[2].classList.contains('km-row--off')).toBe(true);
     expect(root.querySelector('#km-foot').textContent).toContain('2026/11/6');
+    // Users must be able to see in the product that authors are recorded
+    expect(root.querySelector('#km-foot').textContent).toContain('會記錄命中貼文的作者帳號');
   });
 
   test('ignores edits until the stored list has loaded', async () => {
