@@ -6,22 +6,23 @@
 export async function openShadowUI(page) {
   const cdp = await page.context().newCDPSession(page);
 
-  /** Runs `fn` in the page on the first match, or returns null without one */
+  /** Runs `fn` on the first match, or returns null without one */
   async function evaluate(selector, fn) {
-    // Fetched every time: node ids go stale when the document changes
-    const { root } = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
-    const host = findNode(root, (n) => attribute(n, 'id') === 'tb-shadow-host');
-    const shadowRoot = host?.shadowRoots?.[0];
-    if (!shadowRoot) return null;
-    const { nodeId } = await cdp.send('DOM.querySelector', {
-      nodeId: shadowRoot.nodeId,
-      selector,
+    const { result: host } = await cdp.send('Runtime.evaluate', {
+      expression: "document.getElementById('tb-shadow-host')",
     });
-    if (!nodeId) return null;
-    const { object } = await cdp.send('DOM.resolveNode', { nodeId });
+    if (!host.objectId) return null;
+    const { node } = await cdp.send('DOM.describeNode', { objectId: host.objectId });
+    const { object: shadowRoot } = await cdp.send('DOM.resolveNode', {
+      backendNodeId: node.shadowRoots[0].backendNodeId,
+    });
     const { result } = await cdp.send('Runtime.callFunctionOn', {
-      objectId: object.objectId,
-      functionDeclaration: fn.toString(),
+      objectId: shadowRoot.objectId,
+      functionDeclaration: `function (selector) {
+        const el = this.querySelector(selector);
+        return el ? (${fn})(el) : null;
+      }`,
+      arguments: [{ value: selector }],
       returnByValue: true,
     });
     return result.value;
@@ -30,38 +31,18 @@ export async function openShadowUI(page) {
   return {
     /** false when the element is missing too */
     isVisible: async (selector) =>
-      (await evaluate(selector, function () {
-        return this.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-      })) ?? false,
+      (await evaluate(selector, (el) => el.checkVisibility())) ?? false,
 
-    text: (selector) =>
-      evaluate(selector, function () {
-        return this.textContent;
-      }),
+    text: (selector) => evaluate(selector, (el) => el.textContent),
 
     /** A real mouse click, so anything covering the element would get it */
     click: async (selector) => {
-      const box = await evaluate(selector, function () {
-        const { x, y, width, height } = this.getBoundingClientRect();
+      const point = await evaluate(selector, (el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
         return { x: x + width / 2, y: y + height / 2 };
       });
-      if (!box) throw new Error(`Not in the extension UI: ${selector}`);
-      await page.mouse.click(box.x, box.y);
+      if (!point) throw new Error(`Not in the extension UI: ${selector}`);
+      await page.mouse.click(point.x, point.y);
     },
   };
-}
-
-function attribute(node, name) {
-  const attributes = node.attributes ?? [];
-  const i = attributes.findIndex((value, index) => index % 2 === 0 && value === name);
-  return i === -1 ? undefined : attributes[i + 1];
-}
-
-function findNode(node, matches) {
-  if (matches(node)) return node;
-  for (const child of node.children ?? []) {
-    const hit = findNode(child, matches);
-    if (hit) return hit;
-  }
-  return null;
 }
