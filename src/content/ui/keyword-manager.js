@@ -323,7 +323,8 @@ export class KeywordManager {
       : '';
     this._footEl.textContent =
       `封鎖率在看到 ${KeywordLimits.MIN_HITS_FOR_RATE} 則以上才顯示。` +
-      `標示關閉時仍會統計，資料只存在這個瀏覽器。${since}`;
+      `標示關閉時仍會統計。為了計算封鎖率，會記錄命中貼文的作者帳號，` +
+      `資料只存在這個瀏覽器。${since}`;
   }
 
   _renderRow(keyword) {
