@@ -348,38 +348,25 @@ export const threadsSiteRule = {
   },
 
   /**
-   * Does `container` wrap other people's comments, i.e. is it a list (or a
-   * bigger page block) rather than one comment? findContainer's heuristic
-   * climbs up to such a wrapper from a profile link that sits outside every
-   * pressable. Marking it would swallow every click between the comments
-   * ("show replies" included) and select an unrelated user.
+   * Does `container` wrap comments rather than being one itself (a list, or
+   * a bigger page block)? findContainer's heuristic climbs up to such a
+   * wrapper from a profile link that sits outside every pressable. Marking
+   * it would swallow every click between the comments ("show replies"
+   * included) and select an unrelated user.
    *
-   * Only pressables with a profile link count (media and link cards have
-   * none), and an embed counts with its quoting post, not on its own:
-   *   - two or more side by side → a list; a quote post embeds just one
-   *   - one, sitting before `link` → a list too: a post's author link
-   *     always comes before the post it quotes
-   * Known gap: one comment with the stray link before it looks exactly like
-   * a quote post, so it passes until a second comment renders.
-   * A pressable container is a post by Meta's own marking, never a list.
-   *
-   * @param {Element} container
-   * @param {Element|null} [link] - the link that led to the container
+   * A pressable container is a post by Meta's own marking, never a wrapper.
+   * Any other one is a wrapper as soon as it holds a pressable with a
+   * profile link (media and link cards have none). If Meta ever dropped the
+   * attribute from posts but kept it on embeds, a quote post would become
+   * unselectable: a missed selection, never a wrong one.
    */
-  isCommentList(container, link = null) {
+  isCommentWrapper(container) {
     if (container.hasAttribute('data-pressable-container')) return false;
-    let first = null;
-    for (const el of container.querySelectorAll('[data-pressable-container]')) {
-      if (first?.contains(el)) continue;
-      const authored = [...el.querySelectorAll(this.usernameSelector)].some((a) =>
-        this.extractUsername(a.getAttribute('href'))
-      );
-      if (!authored) continue;
-      if (first) return true;
-      first = el;
-    }
-    if (!first || !link) return false;
-    return !!(first.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return [...container.querySelectorAll(this.usernameSelector)].some((link) => {
+      if (!this.extractUsername(link.getAttribute('href'))) return false;
+      const pressable = link.closest('[data-pressable-container]');
+      return !!pressable && container.contains(pressable);
+    });
   },
 
   /**

@@ -392,11 +392,8 @@ describe('threadsSiteRule', () => {
           <div id="layer"><a href="/@carol">carol</a></div>
         </div>
       `;
-      const size = (id, width) => {
-        document.getElementById(id).getBoundingClientRect = () => ({ width, height: 100 });
-      };
-      size('page', 1732);
-      size('layer', 280);
+      stubRect(document.getElementById('page'), { left: 0, width: 1732, height: 100 });
+      stubRect(document.getElementById('layer'), { left: 0, width: 280, height: 100 });
       expect(threadsSiteRule.findContainer(document.querySelector('a'))).toBeNull();
     });
   });

@@ -257,6 +257,13 @@ describe('DOMObserver', () => {
       expect(observer.findComments().map((c) => c.container.id)).toEqual(['c1']);
     });
 
+    it('does not mark a list whose stray link precedes its only comment', () => {
+      document.body.innerHTML = `
+        <div id="list"><div><a href="/@carol">carol</a></div>${post('c1', 'alice')}<span>x</span></div>
+      `;
+      expect(observer.findComments().map((c) => c.container.id)).toEqual(['c1']);
+    });
+
     it('unmarks a container that later turns into a list, keeping its comments', () => {
       document.body.innerHTML = `
         <div id="list"><a href="/@carol">carol</a><span>x</span><span>y</span></div>
@@ -271,12 +278,12 @@ describe('DOMObserver', () => {
       expect(list.getAttribute(COMMENT_ID_ATTR)).toBe('carol');
       list.classList.add('tb-hover', 'tb-selected');
 
-      list.insertAdjacentHTML('beforeend', post('c1', 'alice') + post('c2', 'bob'));
+      list.insertAdjacentHTML('beforeend', post('c1', 'alice'));
       observer._scan();
 
       expect(list.hasAttribute(COMMENT_ID_ATTR)).toBe(false);
       expect(list.className).toBe('');
-      expect(seen).toEqual(['list', 'c1', 'c2']);
+      expect(seen).toEqual(['list', 'c1']);
       expect(document.getElementById('c1').getAttribute(COMMENT_ID_ATTR)).toBe('alice');
     });
 
