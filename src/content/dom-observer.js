@@ -13,6 +13,7 @@ export class DOMObserver {
     this._urlObserver = null;
     this._onNewComments = null;
     this._onScan = null;
+    this._onWrapperUnmarked = null;
     this._debounceTimer = null;
     this._lastUrl = location.href;
     this._siteRule = null;
@@ -157,11 +158,18 @@ export class DOMObserver {
 
   /**
    * Drop marks from containers that became a wrapper after being marked:
-   * comments (e.g. expanded replies) can render into them later.
+   * comments (e.g. expanded replies) can render into them later. A click on
+   * the wrapper may have selected its user, so users left without any marked
+   * container are reported: nothing on the page shows them as selected.
    */
   _unmarkWrappers() {
     document.querySelectorAll(`[${COMMENT_ID_ATTR}]`).forEach((el) => {
-      if (this._siteRule?.isCommentWrapper(el)) this._unmark(el);
+      if (!this._siteRule?.isCommentWrapper(el)) return;
+      const username = el.getAttribute(COMMENT_ID_ATTR);
+      this._unmark(el);
+      if (!this.getMarkedComments().some((c) => c.username === username)) {
+        this._onWrapperUnmarked?.(username);
+      }
     });
   }
 
@@ -179,14 +187,17 @@ export class DOMObserver {
    * @param {function} onNewComments - Callback with array of new comments
    * @param {function} [onScan] - Called after every scan tick, new comments
    *   or not (re-rendered content inside already-marked posts)
+   * @param {function} [onWrapperUnmarked] - Called with a username whose only
+   *   mark was on a wrapper, not a comment (see _unmarkWrappers)
    */
-  startObserving(onNewComments, onScan = null) {
+  startObserving(onNewComments, onScan = null, onWrapperUnmarked = null) {
     if (!this._siteRule) {
       this.init();
     }
 
     this._onNewComments = onNewComments;
     this._onScan = onScan;
+    this._onWrapperUnmarked = onWrapperUnmarked;
     window.addEventListener(RAIL_CHANGE_EVENT, this._onRailChange);
 
     // Main DOM observer with debounce

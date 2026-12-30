@@ -287,6 +287,28 @@ describe('DOMObserver', () => {
       expect(document.getElementById('c1').getAttribute(COMMENT_ID_ATTR)).toBe('alice');
     });
 
+    it('reports a user whose only mark was on a wrapper, not one with a real comment', () => {
+      const run = (author) => {
+        document.body.innerHTML = `
+          <div id="list"><a href="/@carol">carol</a><span>x</span><span>y</span></div>
+          ${post('own', author)}
+        `;
+        const reported = [];
+        observer.startObserving(
+          (comments) => comments.forEach((c) => observer.markProcessed(c.container, c.username)),
+          null,
+          (username) => reported.push(username)
+        );
+        observer._scan();
+        document.getElementById('list').insertAdjacentHTML('beforeend', post('c1', 'alice'));
+        observer._scan();
+        observer.stopObserving();
+        return reported;
+      };
+      expect(run('bob')).toEqual(['carol']);
+      expect(run('carol')).toEqual([]);
+    });
+
     it('keeps a quote post marked: one embed, or media pressables, is not a list', () => {
       document.body.innerHTML = `
         <div data-pressable-container id="a">
