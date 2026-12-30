@@ -297,6 +297,7 @@ export const threadsSiteRule = {
     let depth = 0;
     let fallbackCandidate = null;
     let childCountCandidate = null;
+    let hasLayout = false;
 
     while (el && depth < 10) {
       if (el === document.body) break;
@@ -313,6 +314,7 @@ export const threadsSiteRule = {
 
       // Track fallback by dimensions (for real browser)
       const rect = el.getBoundingClientRect();
+      if (rect.width > 0) hasLayout = true;
       if (!fallbackCandidate && el.children.length >= 3 && rect.width > 300 && rect.width < 900) {
         fallbackCandidate = el;
       }
@@ -321,8 +323,10 @@ export const threadsSiteRule = {
       depth++;
     }
 
-    // Prefer dimension-based candidate, fall back to child count
-    return fallbackCandidate || childCountCandidate;
+    // Child count alone only without layout (tests, hidden nodes). On a laid
+    // out page it matches any size: a link near the page root once got the
+    // whole page marked as one comment (2026-12-31).
+    return fallbackCandidate || (hasLayout ? null : childCountCandidate);
   },
 
   /**
@@ -341,6 +345,28 @@ export const threadsSiteRule = {
    */
   isEmbeddedPost(container) {
     return container.matches('[data-pressable-container], [role="link"]');
+  },
+
+  /**
+   * Does `container` wrap comments rather than being one itself (a list, or
+   * a bigger page block)? findContainer's heuristic climbs up to such a
+   * wrapper from a profile link that sits outside every pressable. Marking
+   * it would swallow every click between the comments ("show replies"
+   * included) and select an unrelated user.
+   *
+   * A pressable container is a post by Meta's own marking, never a wrapper.
+   * Any other one is a wrapper as soon as it holds a pressable with a
+   * profile link (media and link cards have none). If Meta ever dropped the
+   * attribute from posts but kept it on embeds, a quote post would become
+   * unselectable: a missed selection, never a wrong one.
+   */
+  isCommentWrapper(container) {
+    if (container.hasAttribute('data-pressable-container')) return false;
+    return [...container.querySelectorAll(this.usernameSelector)].some((link) => {
+      if (!this.extractUsername(link.getAttribute('href'))) return false;
+      const pressable = link.closest('[data-pressable-container]');
+      return !!pressable && container.contains(pressable);
+    });
   },
 
   /**

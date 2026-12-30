@@ -116,7 +116,9 @@ domObserver.startObserving(
     // Posts just laid out: the stack hugs their right edge
     stackPlacement.updateIfUnanchored();
   },
-  () => keywordHighlighter.refresh()
+  () => keywordHighlighter.refresh(),
+  // Selected by a click on something that was no comment: never block them
+  (username) => selectionManager.deselect(username)
 );
 
 // Initialize UI (all in Shadow DOM). The queue Panel lives inside the

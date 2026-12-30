@@ -58,6 +58,13 @@ export class SelectionManager {
   }
 
   /**
+   * Drop a username from the selection, if it is there.
+   */
+  deselect(username) {
+    if (this._selected.delete(username)) this._notify();
+  }
+
+  /**
    * Handle a checkbox click.
    * - If shift is held and an anchor exists: range-select from anchor to username.
    * - Otherwise: add username to selection, set anchor, clear seenList.

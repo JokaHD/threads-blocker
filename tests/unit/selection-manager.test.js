@@ -265,4 +265,15 @@ describe('onChange', () => {
     expect(l1).toHaveBeenCalled();
     expect(l2).toHaveBeenCalled();
   });
+
+  it('deselect drops a selected username and notifies only on a change', () => {
+    const manager = new SelectionManager();
+    manager.toggle('alice');
+    const calls = [];
+    manager.onChange((selected) => calls.push(selected));
+    manager.deselect('alice');
+    manager.deselect('alice');
+    expect(manager.isSelected('alice')).toBe(false);
+    expect(calls).toEqual([[]]);
+  });
 });
