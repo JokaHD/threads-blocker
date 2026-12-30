@@ -357,13 +357,17 @@ export const threadsSiteRule = {
    * Only pressables with a profile link count (media and link cards have
    * none), and an embed counts with its quoting post, not on its own:
    *   - two or more side by side → a list; a quote post embeds just one
-   *   - one, for a heuristic container, sitting before `link` → a list too:
-   *     a post's author link always comes before the post it quotes
+   *   - one, sitting before `link` → a list too: a post's author link
+   *     always comes before the post it quotes
+   * Known gap: one comment with the stray link before it looks exactly like
+   * a quote post, so it passes until a second comment renders.
+   * A pressable container is a post by Meta's own marking, never a list.
    *
    * @param {Element} container
    * @param {Element|null} [link] - the link that led to the container
    */
   isCommentList(container, link = null) {
+    if (container.hasAttribute('data-pressable-container')) return false;
     let first = null;
     for (const el of container.querySelectorAll('[data-pressable-container]')) {
       if (first?.contains(el)) continue;
@@ -374,7 +378,7 @@ export const threadsSiteRule = {
       if (first) return true;
       first = el;
     }
-    if (!first || !link || container.hasAttribute('data-pressable-container')) return false;
+    if (!first || !link) return false;
     return !!(first.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
   },
 

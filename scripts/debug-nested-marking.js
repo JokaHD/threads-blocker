@@ -51,7 +51,7 @@
     blockMode: document.body.classList.contains('tb-blockmode'),
     marked: marked.length,
     outers,
-    verdict: outers.some((o) => o.markedInside > 1) ? 'LIST_MARKED_AS_COMMENT' : 'OK',
+    verdict: outers.some((o) => !o.pressable) ? 'LIST_MARKED_AS_COMMENT' : 'OK',
   };
   const json = JSON.stringify(report, null, 2);
   console.log(json);
