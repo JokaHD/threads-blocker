@@ -90,6 +90,9 @@ export class DOMObserver {
       if (container.hasAttribute(COMMENT_ID_ATTR)) continue;
       if (claimedContainers.has(container)) continue;
 
+      // A stray link outside any comment resolves to the list around them
+      if (this._siteRule.isCommentList(container, link)) continue;
+
       // A container nested in another comment is a separate target only
       // when it is an embedded post (quoted post B inside quote post A):
       // clicking B selects B's author, clicking the rest of A selects A's —
@@ -144,9 +147,21 @@ export class DOMObserver {
    * Drop marks (and block-mode classes) from every element inside `root`.
    */
   _unmarkInside(root) {
-    root.querySelectorAll(`[${COMMENT_ID_ATTR}]`).forEach((el) => {
-      el.removeAttribute(COMMENT_ID_ATTR);
-      el.classList.remove('tb-blockmode-target', 'tb-selected', 'tb-hover');
+    root.querySelectorAll(`[${COMMENT_ID_ATTR}]`).forEach((el) => this._unmark(el));
+  }
+
+  _unmark(el) {
+    el.removeAttribute(COMMENT_ID_ATTR);
+    el.classList.remove('tb-blockmode-target', 'tb-selected', 'tb-hover');
+  }
+
+  /**
+   * Drop marks from containers that turned into a list after being marked:
+   * comments (e.g. expanded replies) can render into them later.
+   */
+  _unmarkLists() {
+    document.querySelectorAll(`[${COMMENT_ID_ATTR}]`).forEach((el) => {
+      if (this._siteRule?.isCommentList(el)) this._unmark(el);
     });
   }
 
@@ -216,6 +231,7 @@ export class DOMObserver {
    * Scan for new comments and notify callback.
    */
   _scan() {
+    this._unmarkLists();
     const comments = this.findComments();
     if (comments.length > 0 && this._onNewComments) {
       this._onNewComments(comments);

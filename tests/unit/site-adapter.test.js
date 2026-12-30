@@ -383,6 +383,22 @@ describe('threadsSiteRule', () => {
 
       document.body.removeChild(link);
     });
+
+    it('never falls back to a page-wide wrapper when layout is available', () => {
+      // Shape from a real report: a link close to the page root, whose only
+      // ancestor with 3+ children is the 1732px page wrapper
+      document.body.innerHTML = `
+        <div id="page"><div>feed</div><div>rail</div>
+          <div id="layer"><a href="/@carol">carol</a></div>
+        </div>
+      `;
+      const size = (id, width) => {
+        document.getElementById(id).getBoundingClientRect = () => ({ width, height: 100 });
+      };
+      size('page', 1732);
+      size('layer', 280);
+      expect(threadsSiteRule.findContainer(document.querySelector('a'))).toBeNull();
+    });
   });
 
   // ── findUserListRows(按讚/轉發等 dialog 名單:row 沒有 <a>,username 只在文字節點) ──

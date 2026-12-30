@@ -233,6 +233,71 @@ describe('DOMObserver', () => {
       expect(comments.map((c) => [c.container.id, c.username])).toEqual([['c1', 'alice']]);
     });
 
+    // ── 包住多則留言的容器是列表,不是留言 ──
+
+    const post = (id, user) =>
+      `<div data-pressable-container id="${id}"><a href="/@${user}">${user}</a><p>t</p></div>`;
+
+    it('does not mark a list when a stray profile link appears beside marked comments', () => {
+      document.body.innerHTML = `<div id="list">${post('c1', 'alice')}${post('c2', 'bob')}</div>`;
+      observer.findComments().forEach((c) => observer.markProcessed(c.container, c.username));
+
+      // Expanding replies renders a profile link outside any comment
+      document
+        .getElementById('list')
+        .insertAdjacentHTML('beforeend', '<div><a href="/@carol">carol</a></div>');
+
+      expect(observer.findComments()).toEqual([]);
+    });
+
+    it('does not mark a list whose stray link follows its only comment', () => {
+      document.body.innerHTML = `
+        <div id="list">${post('c1', 'alice')}<div><a href="/@carol">carol</a></div><span>x</span></div>
+      `;
+      expect(observer.findComments().map((c) => c.container.id)).toEqual(['c1']);
+    });
+
+    it('unmarks a container that later turns into a list, keeping its comments', () => {
+      document.body.innerHTML = `
+        <div id="list"><a href="/@carol">carol</a><span>x</span><span>y</span></div>
+      `;
+      const seen = [];
+      observer.startObserving((comments) => {
+        for (const c of comments) observer.markProcessed(c.container, c.username);
+        seen.push(...comments.map((c) => c.container.id));
+      });
+      observer._scan();
+      const list = document.getElementById('list');
+      expect(list.getAttribute(COMMENT_ID_ATTR)).toBe('carol');
+      list.classList.add('tb-hover', 'tb-selected');
+
+      list.insertAdjacentHTML('beforeend', post('c1', 'alice') + post('c2', 'bob'));
+      observer._scan();
+
+      expect(list.hasAttribute(COMMENT_ID_ATTR)).toBe(false);
+      expect(list.className).toBe('');
+      expect(seen).toEqual(['list', 'c1', 'c2']);
+      expect(document.getElementById('c1').getAttribute(COMMENT_ID_ATTR)).toBe('alice');
+    });
+
+    it('keeps a quote post marked: one embed, or media pressables, is not a list', () => {
+      document.body.innerHTML = `
+        <div data-pressable-container id="a">
+          <a href="/@alice">alice</a>
+          <div data-pressable-container><img></div>
+          <div data-pressable-container><img></div>
+          ${post('b', 'bob')}
+        </div>
+      `;
+      observer.startObserving((comments) =>
+        comments.forEach((c) => observer.markProcessed(c.container, c.username))
+      );
+      observer._scan();
+      observer._scan();
+      expect(document.getElementById('a').getAttribute(COMMENT_ID_ATTR)).toBe('alice');
+      expect(document.getElementById('b').getAttribute(COMMENT_ID_ATTR)).toBe('bob');
+    });
+
     it('returns container and link references', () => {
       document.body.innerHTML = `
         <div class="comment">

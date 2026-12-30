@@ -297,6 +297,7 @@ export const threadsSiteRule = {
     let depth = 0;
     let fallbackCandidate = null;
     let childCountCandidate = null;
+    let hasLayout = false;
 
     while (el && depth < 10) {
       if (el === document.body) break;
@@ -313,6 +314,7 @@ export const threadsSiteRule = {
 
       // Track fallback by dimensions (for real browser)
       const rect = el.getBoundingClientRect();
+      if (rect.width > 0) hasLayout = true;
       if (!fallbackCandidate && el.children.length >= 3 && rect.width > 300 && rect.width < 900) {
         fallbackCandidate = el;
       }
@@ -321,8 +323,10 @@ export const threadsSiteRule = {
       depth++;
     }
 
-    // Prefer dimension-based candidate, fall back to child count
-    return fallbackCandidate || childCountCandidate;
+    // Child count alone only without layout (tests, hidden nodes). On a laid
+    // out page it matches any size: a link near the page root once got the
+    // whole page marked as one comment (2026-12-31).
+    return fallbackCandidate || (hasLayout ? null : childCountCandidate);
   },
 
   /**
@@ -341,6 +345,37 @@ export const threadsSiteRule = {
    */
   isEmbeddedPost(container) {
     return container.matches('[data-pressable-container], [role="link"]');
+  },
+
+  /**
+   * Does `container` wrap other people's comments, i.e. is it a list (or a
+   * bigger page block) rather than one comment? findContainer's heuristic
+   * climbs up to such a wrapper from a profile link that sits outside every
+   * pressable. Marking it would swallow every click between the comments
+   * ("show replies" included) and select an unrelated user.
+   *
+   * Only pressables with a profile link count (media and link cards have
+   * none), and an embed counts with its quoting post, not on its own:
+   *   - two or more side by side → a list; a quote post embeds just one
+   *   - one, for a heuristic container, sitting before `link` → a list too:
+   *     a post's author link always comes before the post it quotes
+   *
+   * @param {Element} container
+   * @param {Element|null} [link] - the link that led to the container
+   */
+  isCommentList(container, link = null) {
+    let first = null;
+    for (const el of container.querySelectorAll('[data-pressable-container]')) {
+      if (first?.contains(el)) continue;
+      const authored = [...el.querySelectorAll(this.usernameSelector)].some((a) =>
+        this.extractUsername(a.getAttribute('href'))
+      );
+      if (!authored) continue;
+      if (first) return true;
+      first = el;
+    }
+    if (!first || !link || container.hasAttribute('data-pressable-container')) return false;
+    return !!(first.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
   },
 
   /**
